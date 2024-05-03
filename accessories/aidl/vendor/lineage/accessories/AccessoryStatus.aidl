@@ -1,0 +1,30 @@
+/*
+ * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package vendor.lineage.accessories;
+
+/**
+ * The status of an accessory.
+ */
+@VintfStability
+enum AccessoryStatus {
+    /**
+     * The accessory is not connected.
+     * If it is a persistent accessory, it should be shown as disconnected.
+     * If this isn't a persistent accessory, it should be removed from the UI and
+     * IAccessoriesCallback.onAccessoryRemoved will also be called to allow the client to clean up.
+     */
+    DISCONNECTED,
+
+    /**
+     * The device is connected but disabled.
+     */
+    DISABLED,
+
+    /**
+     * The device is connected and enabled.
+     */
+    ENABLED,
+}
