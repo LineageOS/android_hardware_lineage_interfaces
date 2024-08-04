@@ -37,3 +37,22 @@ containing also common accessory information reported by standard APIs, such as 
 
 With those information, the HAL can then decide what is the correct information to report to the
 framework.
+
+## Support library
+
+The static support library `vendor.lineage.accessories-support-ndk` contains a few classes that will
+help with the implementation of the `IAccessories` interface and its accessories.
+
+The fastest way to include it is by adding the following line to your `cc_binary` rule:
+
+```soong
+cc_binary {
+    ...
+    defaults: ["vendor.lineage.accessories-support-ndk-defaults"],
+    ...
+}
+```
+
+This will both add the support lib as a static library and also add the NDK library on the latest
+interface version as a shared one (make sure you don't already include a different version of the
+NDK library!).
