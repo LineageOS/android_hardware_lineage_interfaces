@@ -41,12 +41,14 @@ cc_library_shared {
         "libfmq",
         "libhardware",
         "libhidlbase",
+        "liblog",
         "libpower",
         "libutils",
     ],
     static_libs: [
         "android.hardware.sensors@1.0-convert",
         "android.hardware.sensors@2.X-multihal",
+        "multihalwrapper",
     ],
     vendor: true,
 }
