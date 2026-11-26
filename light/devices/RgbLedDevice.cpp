@@ -12,6 +12,7 @@
 #include <android-base/logging.h>
 
 #include <algorithm>
+#include <utility>
 
 namespace aidl {
 namespace android {
@@ -92,6 +93,7 @@ bool RgbLedDevice::setState(const State& state) {
         rc &= writeToFile(mRgbSyncNode, 0);
     }
 
+    uint8_t red = 0, green = 0, blue = 0;
     if (mRoles == Role::ALL) {
         Color color = state.color;
 #ifdef SNAP_RGB_TO_PURE
@@ -101,34 +103,43 @@ bool RgbLedDevice::setState(const State& state) {
             color.blue = color.blue * 2 >= mx ? 0xFF : 0;
         }
 #endif
-        rc &= mRed.setBrightness(color.red, mode, flashOnMs, flashOffMs);
-        rc &= mGreen.setBrightness(color.green, mode, flashOnMs, flashOffMs);
-        rc &= mBlue.setBrightness(color.blue, mode, flashOnMs, flashOffMs);
-    } else {
+        red = color.red;
+        green = color.green;
+        blue = color.blue;
+    } else if (mRoles == Role::RED) {
         // Check if we have only one LED
-        if (mRoles == Role::RED) {
-            rc &= mRed.setBrightness(state.color.toBrightness(), mode, flashOnMs, flashOffMs);
-        } else if (mRoles == Role::GREEN) {
-            rc &= mGreen.setBrightness(state.color.toBrightness(), mode, flashOnMs, flashOffMs);
-        } else if (mRoles == Role::BLUE) {
-            rc &= mBlue.setBrightness(state.color.toBrightness(), mode, flashOnMs, flashOffMs);
-        } else {
-            // We only have two LEDs, blend the missing color in the other two
-            if ((mRoles & Role::RED) == Role::NONE) {
-                rc &= mBlue.setBrightness((state.color.blue + state.color.red) / 2, mode, flashOnMs,
-                                          flashOffMs);
-                rc &= mGreen.setBrightness((state.color.green + state.color.red) / 2, mode,
-                                           flashOnMs, flashOffMs);
-            } else if ((mRoles & Role::GREEN) == Role::NONE) {
-                rc &= mRed.setBrightness((state.color.red + state.color.green) / 2, mode, flashOnMs,
-                                         flashOffMs);
-                rc &= mBlue.setBrightness((state.color.blue + state.color.green) / 2, mode,
-                                          flashOnMs, flashOffMs);
-            } else if ((mRoles & Role::BLUE) == Role::NONE) {
-                rc &= mRed.setBrightness((state.color.red + state.color.blue) / 2, mode, flashOnMs,
-                                         flashOffMs);
-                rc &= mGreen.setBrightness((state.color.green + state.color.blue) / 2, mode,
-                                           flashOnMs, flashOffMs);
+        red = state.color.toBrightness();
+    } else if (mRoles == Role::GREEN) {
+        green = state.color.toBrightness();
+    } else if (mRoles == Role::BLUE) {
+        blue = state.color.toBrightness();
+    } else {
+        // We only have two LEDs, blend the missing color in the other two
+        if ((mRoles & Role::RED) == Role::NONE) {
+            blue = (state.color.blue + state.color.red) / 2;
+            green = (state.color.green + state.color.red) / 2;
+        } else if ((mRoles & Role::GREEN) == Role::NONE) {
+            red = (state.color.red + state.color.green) / 2;
+            blue = (state.color.blue + state.color.green) / 2;
+        } else if ((mRoles & Role::BLUE) == Role::NONE) {
+            red = (state.color.red + state.color.blue) / 2;
+            green = (state.color.green + state.color.blue) / 2;
+        }
+    }
+
+    // With the timer trigger every LED blinks on its own timer: prepare all of them first and
+    // start them back to back, so that they stay in phase and show the mixed color.
+    const bool deferStart = mode == LedDevice::LightMode::TIMED_UPSTREAM;
+    const std::pair<LedDevice*, uint8_t> leds[] = {{&mRed, red}, {&mGreen, green}, {&mBlue, blue}};
+    for (const auto& [led, value] : leds) {
+        if (led->isOk()) {
+            rc &= led->setBrightness(value, mode, flashOnMs, flashOffMs, deferStart);
+        }
+    }
+    if (deferStart) {
+        for (const auto& [led, value] : leds) {
+            if (led->isOk() && value > 0) {
+                rc &= led->startBlink(value, flashOnMs);
             }
         }
     }

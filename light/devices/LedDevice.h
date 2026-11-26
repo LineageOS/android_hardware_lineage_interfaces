@@ -82,7 +82,17 @@ class LedDevice : public IDevice {
      * @return bool true if the brightness was set successfully, false otherwise
      */
     bool setBrightness(uint8_t value, LightMode mode = LightMode::STATIC, uint32_t flashOnMs = 0,
-                       uint32_t flashOffMs = 0);
+                       uint32_t flashOffMs = 0, bool deferBlinkStart = false);
+
+    /**
+     * Start blinking prepared with setBrightness(..., LightMode::TIMED_UPSTREAM, ..., true).
+     * Starting several LEDs back to back keeps them in phase.
+     *
+     * @param value The brightness value to blink with
+     * @param flashOnMs The on time
+     * @return bool true if blinking was started successfully, false otherwise
+     */
+    bool startBlink(uint8_t value, uint32_t flashOnMs);
 
     /**
      * Set the index of the LED device.

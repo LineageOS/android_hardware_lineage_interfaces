@@ -158,7 +158,7 @@ static std::string getScaledDutyPercent(uint8_t brightness) {
 }
 
 bool LedDevice::setBrightness(uint8_t value, LightMode mode, uint32_t flashOnMs,
-                              uint32_t flashOffMs) {
+                              uint32_t flashOffMs, bool deferBlinkStart) {
     // Disable current blinking
     if (mode != LightMode::TIMED_QCOM && supportsMode(LightMode::TIMED_QCOM)) {
         writeToFile(mBasePath + kBlinkNode, 0);
@@ -201,11 +201,19 @@ bool LedDevice::setBrightness(uint8_t value, LightMode mode, uint32_t flashOnMs,
                 while (retries--) {
                     std::this_thread::sleep_for(2ms);
 
-                    ok = writeToFile(mBasePath + kDelayOffNode, flashOffMs);
-                    if (!ok) continue;
-
-                    ok = writeToFile(mBasePath + kDelayOnNode, flashOnMs);
+                    // The timer toggles from the LED's current state, so park it off first:
+                    // delay_on 0 turns it off and stops the blinking.
+                    ok = writeToFile(mBasePath + kDelayOnNode, 0);
                     if (ok) break;
+                }
+                // The kernel takes the blink brightness from the current brightness, and keeps it
+                // when the delay_off write turns the LED off again.
+                ok = ok &&
+                     writeToFile(mBasePath + kBrightnessNode,
+                                 scaleBrightness(value, mMaxBrightness)) &&
+                     writeToFile(mBasePath + kDelayOffNode, flashOffMs);
+                if (ok && !deferBlinkStart) {
+                    ok = startBlink(value, flashOnMs);
                 }
             }
             return ok;
@@ -227,6 +235,11 @@ bool LedDevice::setBrightness(uint8_t value, LightMode mode, uint32_t flashOnMs,
             break;
         }
     }
+}
+
+bool LedDevice::startBlink(uint8_t value, uint32_t flashOnMs) {
+    return writeToFile(mBasePath + kDelayOnNode, flashOnMs) &&
+           writeToFile(mBasePath + kBrightnessNode, scaleBrightness(value, mMaxBrightness));
 }
 
 void LedDevice::setIdx(int idx) {
