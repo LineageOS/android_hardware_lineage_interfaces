@@ -105,6 +105,7 @@ static const std::string kButtonLedDevices[] = {
         "button-backlight",
         "button-backlight1",
         "button-backlight2",
+        "tm2-touchkey",
 };
 
 static std::vector<LedDevice> getButtonLedDevices() {
