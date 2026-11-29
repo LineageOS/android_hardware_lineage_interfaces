@@ -1,0 +1,27 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "64f0ab42_ce292cbe",
+        "filename": "accessories/aidl/default/Android.bp",
+        "patchSetId": 3
+      },
+      "lineNbr": 9,
+      "author": {
+        "id": 13648
+      },
+      "writtenOn": "2026-11-29T11:58:35Z",
+      "side": 1,
+      "message": "This is misleading. I would explicitly add this instead:\n\ncflags: [\"-Wall\", \"-Werror\"],",
+      "range": {
+        "startLine": 9,
+        "startChar": 9,
+        "endLine": 9,
+        "endChar": 22
+      },
+      "revId": "aa475f62a950c9e2e504db64fb825af106382a6e",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
