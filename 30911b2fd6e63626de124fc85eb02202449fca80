@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "5f82ed6c_7f9f324b",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 3
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 25732
+      },
+      "writtenOn": "2026-11-29T11:57:50Z",
+      "side": 1,
+      "message": "Please add the ueventd listener here, both Xiaomi and oplus uses it",
+      "revId": "30911b2fd6e63626de124fc85eb02202449fca80",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
