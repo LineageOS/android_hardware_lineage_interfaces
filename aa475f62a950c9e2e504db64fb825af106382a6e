@@ -46,6 +46,30 @@
       },
       "revId": "aa475f62a950c9e2e504db64fb825af106382a6e",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "5c9c0e99_da43271a",
+        "filename": "accessories/aidl/default/Android.bp",
+        "patchSetId": 3
+      },
+      "lineNbr": 9,
+      "author": {
+        "id": 13648
+      },
+      "writtenOn": "2026-11-29T12:06:15Z",
+      "side": 1,
+      "message": "Yes, Soong already turns on -Wall by default.",
+      "parentUuid": "e63e2905_b04fb28f",
+      "range": {
+        "startLine": 9,
+        "startChar": 9,
+        "endLine": 9,
+        "endChar": 22
+      },
+      "revId": "aa475f62a950c9e2e504db64fb825af106382a6e",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }
