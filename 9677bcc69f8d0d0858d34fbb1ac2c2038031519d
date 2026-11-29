@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "6987877f_2640d23a",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 6
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 25732
+      },
+      "writtenOn": "2026-11-29T12:27:27Z",
+      "side": 1,
+      "message": "I was using this for testing the UI, still useful to merge it? We wanna use it as a reference?",
+      "revId": "9677bcc69f8d0d0858d34fbb1ac2c2038031519d",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
