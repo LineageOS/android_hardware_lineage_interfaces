@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "f2049cc8_25b20893",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 3
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 3917
+      },
+      "writtenOn": "2026-11-29T08:19:45Z",
+      "side": 1,
+      "message": "Topic works great on nabu with pen + keyboard",
+      "revId": "1b0fcf38dd7ef9dfc8aa157484135adbc79ff4f2",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
