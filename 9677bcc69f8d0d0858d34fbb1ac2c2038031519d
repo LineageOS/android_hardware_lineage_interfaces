@@ -16,6 +16,23 @@
       "message": "I was using this for testing the UI, still useful to merge it? We wanna use it as a reference?",
       "revId": "9677bcc69f8d0d0858d34fbb1ac2c2038031519d",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "2101d2fe_12edb628",
+        "filename": "compatibility_matrices/compatibility_matrix.lineage.xml",
+        "patchSetId": 6
+      },
+      "lineNbr": 15,
+      "author": {
+        "id": 25732
+      },
+      "writtenOn": "2026-11-30T16:25:30Z",
+      "side": 1,
+      "message": "This should have been added with the interface commit",
+      "revId": "9677bcc69f8d0d0858d34fbb1ac2c2038031519d",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }
