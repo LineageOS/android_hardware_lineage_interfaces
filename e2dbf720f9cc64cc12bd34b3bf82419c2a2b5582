@@ -70,6 +70,30 @@
       },
       "revId": "e2dbf720f9cc64cc12bd34b3bf82419c2a2b5582",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "8059692a_e9c8f642",
+        "filename": "accessories/aidl/support/Android.bp",
+        "patchSetId": 2
+      },
+      "lineNbr": 21,
+      "author": {
+        "id": 25732
+      },
+      "writtenOn": "2026-11-30T18:39:42Z",
+      "side": 1,
+      "message": "Also keeping it static was easier, you don\u0027t have to re-export NDK headers, there won\u0027t be two HALs anyway",
+      "parentUuid": "ed57f6da_caa435ba",
+      "range": {
+        "startLine": 8,
+        "startChar": 0,
+        "endLine": 21,
+        "endChar": 1
+      },
+      "revId": "e2dbf720f9cc64cc12bd34b3bf82419c2a2b5582",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }
