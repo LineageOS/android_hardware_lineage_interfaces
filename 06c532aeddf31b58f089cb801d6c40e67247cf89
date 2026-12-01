@@ -16,6 +16,23 @@
       "message": "Found while bringing up the Unihertz Jelly Star (aw2033 RGB LED), which I\u0027m preparing for official status.",
       "revId": "06c532aeddf31b58f089cb801d6c40e67247cf89",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "d7cf1fb8_0e301777",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 38878
+      },
+      "writtenOn": "2026-12-01T21:09:26Z",
+      "side": 1,
+      "message": "Hi, thanks for taking time to look at this! Found while bringing up the Unihertz Jelly Star (aw2033 RGB LED, candidate for official). Mixed colors like orange blinked as alternating red/green because the channels started out of phase. Tested on device. Feedback welcome.",
+      "revId": "06c532aeddf31b58f089cb801d6c40e67247cf89",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }
