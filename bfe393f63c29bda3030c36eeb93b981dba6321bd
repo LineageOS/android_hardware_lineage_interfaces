@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "75ac7017_17b9c721",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 32253
+      },
+      "writtenOn": "2026-12-13T12:08:36Z",
+      "side": 1,
+      "message": "```\nI android.hardware.sensors-service.multihal: Loaded library from sensors.ssc.so\nI android.hardware.sensors-service.multihal: Loaded library from sensors.hal.tof.so\nI android.hardware.sensors-service.multihal: Loaded library from sensors.iio.so\n```\n\n```\ngem / # cat /vendor/etc/sensors/hals.conf  \nandroid.hardware.sensors@2.0-subhal-impl-1.0.so\ngem / # cat /vendor/etc/sensors/hals.1_0.conf  \nsensors.ssc.so\nsensors.hal.tof.so\nsensors.iio.so\n```",
+      "revId": "bfe393f63c29bda3030c36eeb93b981dba6321bd",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
