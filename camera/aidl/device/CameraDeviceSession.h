@@ -21,6 +21,7 @@
 #include <utils/Mutex.h>
 
 #include <deque>
+#include <functional>
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
@@ -69,6 +70,7 @@ class CameraDeviceSession : public BnCameraDeviceSession, protected camera3_call
     // Used by CameraDevice to signal external camera disconnected
     void disconnect();
     bool isClosed();
+    void setCloseCallback(std::function<void()> callback);
 
     ndk::ScopedAStatus close() override;
     ndk::ScopedAStatus configureStreams(const StreamConfiguration& requestedConfiguration,
@@ -136,6 +138,8 @@ class CameraDeviceSession : public BnCameraDeviceSession, protected camera3_call
 
     // Set by CameraDevice (when external camera is disconnected)
     bool mDisconnected = false;
+
+    std::function<void()> mCloseCallback;
 
     struct AETriggerCancelOverride {
         bool applyAeLock;

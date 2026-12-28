@@ -7,15 +7,52 @@
 #define LOG_TAG "CamDev-impl"
 
 #include "CameraDevice.h"
+#include "CameraMotorClient.h"
 #include "convert.h"
 
 #include <cutils/trace.h>
+#include <system/camera_metadata.h>
 
 namespace android {
 namespace hardware {
 namespace camera {
 namespace device {
 namespace implementation {
+
+using ::aidl::vendor::lineage::camera::motor::CameraFacing;
+
+namespace {
+CameraFacing getCameraFacing(const struct camera_info& info) {
+    if (info.static_camera_characteristics != nullptr) {
+        camera_metadata_ro_entry_t entry;
+        if (find_camera_metadata_ro_entry(info.static_camera_characteristics, ANDROID_LENS_FACING,
+                                          &entry) == 0 &&
+            entry.count > 0) {
+            switch (entry.data.u8[0]) {
+                case ANDROID_LENS_FACING_FRONT:
+                    return CameraFacing::FRONT;
+                case ANDROID_LENS_FACING_BACK:
+                    return CameraFacing::BACK;
+                case ANDROID_LENS_FACING_EXTERNAL:
+                    return CameraFacing::EXTERNAL;
+                default:
+                    break;
+            }
+        }
+    }
+
+    switch (info.facing) {
+        case CAMERA_FACING_FRONT:
+            return CameraFacing::FRONT;
+        case CAMERA_FACING_BACK:
+            return CameraFacing::BACK;
+        case CAMERA_FACING_EXTERNAL:
+            return CameraFacing::EXTERNAL;
+        default:
+            return CameraFacing::UNKNOWN;
+    }
+}
+}  // namespace
 
 std::string CameraDevice::kDeviceVersion = "1.1";
 
@@ -325,6 +362,11 @@ ndk::ScopedAStatus CameraDevice::open(const std::shared_ptr<ICameraDeviceCallbac
             mLock.unlock();
             return fromStatus(Status::INTERNAL_ERROR);
         }
+
+        CameraMotorClient::getInstance().onCameraOpened(mCameraId, getCameraFacing(info));
+        session->setCloseCallback([cameraId = mCameraId]() {
+            CameraMotorClient::getInstance().onCameraClosed(cameraId);
+        });
         mSession = session;
 
         mLock.unlock();
