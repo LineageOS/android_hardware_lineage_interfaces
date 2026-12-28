@@ -162,6 +162,11 @@ bool CameraDeviceSession::isClosed() {
     return mClosed;
 }
 
+void CameraDeviceSession::setCloseCallback(std::function<void()> callback) {
+    Mutex::Autolock _l(mStateLock);
+    mCloseCallback = std::move(callback);
+}
+
 ndk::ScopedAStatus CameraDeviceSession::repeatingRequestEnd(
         int32_t /*frameNumber*/, const std::vector<int32_t>& /*streamIds*/) {
     // TODO: Figure this one out.
@@ -182,12 +187,19 @@ Status CameraDeviceSession::initStatus() const {
 }
 
 void CameraDeviceSession::disconnect() {
-    Mutex::Autolock _l(mStateLock);
-    mDisconnected = true;
-    ALOGW("%s: Camera device is disconnected. Closing.", __FUNCTION__);
-    if (!mClosed) {
-        mDevice->common.close(&mDevice->common);
-        mClosed = true;
+    std::function<void()> closeCallback;
+    {
+        Mutex::Autolock _l(mStateLock);
+        mDisconnected = true;
+        ALOGW("%s: Camera device is disconnected. Closing.", __FUNCTION__);
+        if (!mClosed) {
+            mDevice->common.close(&mDevice->common);
+            mClosed = true;
+            closeCallback = std::move(mCloseCallback);
+        }
+    }
+    if (closeCallback) {
+        closeCallback();
     }
 }
 
@@ -1347,42 +1359,49 @@ Status CameraDeviceSession::processOneCaptureRequest(const CaptureRequest& reque
 }
 
 ndk::ScopedAStatus CameraDeviceSession::close() {
-    Mutex::Autolock _l(mStateLock);
-    if (!mClosed) {
-        {
+    std::function<void()> closeCallback;
+    {
+        Mutex::Autolock _l(mStateLock);
+        if (!mClosed) {
+            {
+                Mutex::Autolock _l(mInflightLock);
+                if (!mInflightBuffers.empty()) {
+                    ALOGE("%s: trying to close while there are still %zu inflight buffers!",
+                          __FUNCTION__, mInflightBuffers.size());
+                }
+                if (!mInflightAETriggerOverrides.empty()) {
+                    ALOGE("%s: trying to close while there are still %zu inflight "
+                          "trigger overrides!",
+                          __FUNCTION__, mInflightAETriggerOverrides.size());
+                }
+                if (!mInflightRawBoostPresent.empty()) {
+                    ALOGE("%s: trying to close while there are still %zu inflight "
+                          " RAW boost overrides!",
+                          __FUNCTION__, mInflightRawBoostPresent.size());
+                }
+            }
+
+            ATRACE_BEGIN("camera3->close");
+            mDevice->common.close(&mDevice->common);
+            ATRACE_END();
+
+            // free all imported buffers
             Mutex::Autolock _l(mInflightLock);
-            if (!mInflightBuffers.empty()) {
-                ALOGE("%s: trying to close while there are still %zu inflight buffers!",
-                      __FUNCTION__, mInflightBuffers.size());
+            for (auto& pair : mCirculatingBuffers) {
+                CirculatingBuffers& buffers = pair.second;
+                for (auto& p2 : buffers) {
+                    sHandleImporter.freeBuffer(p2.second);
+                }
+                buffers.clear();
             }
-            if (!mInflightAETriggerOverrides.empty()) {
-                ALOGE("%s: trying to close while there are still %zu inflight "
-                      "trigger overrides!",
-                      __FUNCTION__, mInflightAETriggerOverrides.size());
-            }
-            if (!mInflightRawBoostPresent.empty()) {
-                ALOGE("%s: trying to close while there are still %zu inflight "
-                      " RAW boost overrides!",
-                      __FUNCTION__, mInflightRawBoostPresent.size());
-            }
+            mCirculatingBuffers.clear();
+
+            mClosed = true;
+            closeCallback = std::move(mCloseCallback);
         }
-
-        ATRACE_BEGIN("camera3->close");
-        mDevice->common.close(&mDevice->common);
-        ATRACE_END();
-
-        // free all imported buffers
-        Mutex::Autolock _l(mInflightLock);
-        for (auto& pair : mCirculatingBuffers) {
-            CirculatingBuffers& buffers = pair.second;
-            for (auto& p2 : buffers) {
-                sHandleImporter.freeBuffer(p2.second);
-            }
-            buffers.clear();
-        }
-        mCirculatingBuffers.clear();
-
-        mClosed = true;
+    }
+    if (closeCallback) {
+        closeCallback();
     }
     return fromStatus(Status::OK);
 }

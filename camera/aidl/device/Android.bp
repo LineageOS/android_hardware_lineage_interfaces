@@ -11,6 +11,7 @@ cc_library_shared {
     srcs: [
         "CameraDevice.cpp",
         "CameraDeviceSession.cpp",
+        "CameraMotorClient.cpp",
         "convert.cpp",
     ],
     shared_libs: [
@@ -25,6 +26,7 @@ cc_library_shared {
         "liblog",
         "libui",
         "libutils",
+        "vendor.lineage.camera.motor-V1-ndk",
     ],
     static_libs: [
         "android.hardware.camera.common-helper",
