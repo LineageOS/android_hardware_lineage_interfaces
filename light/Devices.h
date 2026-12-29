@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <devices/AmberBacklightDevice.h>
 #include <devices/BacklightDevice.h>
 #include <devices/LedDevice.h>
 #include <devices/RgbLedDevice.h>
@@ -37,6 +38,7 @@ class Devices : public IDumpable {
   private:
     // Backlight
     std::vector<BacklightDevice> mBacklightDevices;
+    std::vector<AmberBacklightDevice> mAmberBacklightDevices;
     std::vector<LedDevice> mBacklightLedDevices;
 
     // Buttons

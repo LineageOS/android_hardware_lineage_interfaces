@@ -18,6 +18,7 @@ cc_binary {
         default: [],
     }),
     srcs: [
+        "devices/AmberBacklightDevice.cpp",
         "devices/BacklightDevice.cpp",
         "devices/LedDevice.cpp",
         "devices/RgbLedDevice.cpp",

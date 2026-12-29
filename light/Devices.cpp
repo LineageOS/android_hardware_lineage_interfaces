@@ -76,6 +76,31 @@ static std::vector<BacklightDevice> getBacklightDevices() {
     return devices;
 }
 
+static const std::string kAmberBacklightDevices[][2] = {
+        {"lcd-backlight", "lcd-backlight-amber"},
+};
+
+static std::vector<AmberBacklightDevice> getAmberBacklightDevices() {
+    std::vector<AmberBacklightDevice> devices;
+
+    if (LightProperties::BacklightDisable()) {
+        LOG(INFO) << "Backlight control is disabled per sysprop.";
+        return devices;
+    }
+
+    for (const auto& device : kAmberBacklightDevices) {
+        LedDevice white(device[0]);
+        LedDevice amber(device[1]);
+        AmberBacklightDevice backlight(white, amber);
+        if (backlight.isOk()) {
+            LOG(INFO) << "Found amber backlight device: " << backlight.getName();
+            devices.push_back(backlight);
+        }
+    }
+
+    return devices;
+}
+
 static const std::string kLedBacklightDevices[] = {
         "lcd-backlight",
         "lcd-backlight-ex",
@@ -185,7 +210,9 @@ static std::vector<LedDevice> getNotificationLedDevices() {
 
 Devices::Devices()
     : mBacklightDevices(getBacklightDevices()),
-      mBacklightLedDevices(getBacklightLedDevices()),
+      mAmberBacklightDevices(getAmberBacklightDevices()),
+      mBacklightLedDevices(mAmberBacklightDevices.empty() ? getBacklightLedDevices()
+                                                          : std::vector<LedDevice>()),
       mButtonLedDevices(getButtonLedDevices()),
       mKeyboardLedDevices(getKeyboardLedDevices()),
       mNotificationRgbLedDevices(getNotificationRgbLedDevices()),
@@ -208,7 +235,8 @@ Devices::Devices()
 }
 
 bool Devices::hasBacklightDevices() const {
-    return !mBacklightDevices.empty() || !mBacklightLedDevices.empty();
+    return !mBacklightDevices.empty() || !mAmberBacklightDevices.empty() ||
+           !mBacklightLedDevices.empty();
 }
 
 bool Devices::hasButtonDevices() const {
@@ -225,6 +253,9 @@ bool Devices::hasNotificationDevices() const {
 
 void Devices::setBacklightState(const State& state) {
     for (auto& device : mBacklightDevices) {
+        device.setState(state);
+    }
+    for (auto& device : mAmberBacklightDevices) {
         device.setState(state);
     }
     for (auto& device : mBacklightLedDevices) {
@@ -257,6 +288,14 @@ void Devices::setNotificationState(const State& state) {
 void Devices::dump(int fd) const {
     dprintf(fd, "Backlight devices:\n");
     for (const auto& device : mBacklightDevices) {
+        dprintf(fd, "- ");
+        device.dump(fd);
+        dprintf(fd, "\n");
+    }
+    dprintf(fd, "\n");
+
+    dprintf(fd, "Amber backlight devices:\n");
+    for (const auto& device : mAmberBacklightDevices) {
         dprintf(fd, "- ");
         device.dump(fd);
         dprintf(fd, "\n");
