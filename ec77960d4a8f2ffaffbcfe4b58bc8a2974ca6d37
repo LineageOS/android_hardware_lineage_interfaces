@@ -16,6 +16,24 @@
       "message": "On the OPPO Find X (findx), which is officially supported by LineageOS, the front camera, both rear cameras, the 3D face unlock sensors, and the rear LED flash are all housed in the same motorized module.\n\nThere are also devices like the OPPO Reno (OP46B1), where the rear cameras are fixed but the rear LED flash is part of the pop-up module. When using the rear camera, whether the module needs to extend depends on the flash mode (off, auto, or on), which can change during an active camera session.\n\nOn both devices, even simply turning on the flashlight requires the module to extend.\n\nWould you consider supporting these additional triggers for extending the module beyond just opening a camera?",
       "revId": "ec77960d4a8f2ffaffbcfe4b58bc8a2974ca6d37",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "e6d8ab39_5b52d717",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 3
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 25732
+      },
+      "writtenOn": "2026-12-29T17:56:36Z",
+      "side": 1,
+      "message": "Absolutely, let\u0027s hold the chain, I\u0027ll figure out this cursed device and come up with a plan",
+      "parentUuid": "b44ef05b_7e080673",
+      "revId": "ec77960d4a8f2ffaffbcfe4b58bc8a2974ca6d37",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }
