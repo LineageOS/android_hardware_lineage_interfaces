@@ -131,6 +131,10 @@ binder_status_t Lights::dump(int fd, const char** /*args*/, uint32_t /*numArgs*/
     return STATUS_OK;
 }
 
+void Lights::setBacklightAmberRate(uint8_t rate) {
+    mDevices.setBacklightAmberRate(rate);
+}
+
 void Lights::updateNotificationColor() {
     std::lock_guard<std::mutex> lock(mLedMutex);
 

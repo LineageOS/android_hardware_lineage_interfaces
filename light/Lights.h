@@ -25,6 +25,8 @@ class Lights : public BnLights {
 
     binder_status_t dump(int fd, const char** args, uint32_t numArgs) override;
 
+    void setBacklightAmberRate(uint8_t rate);
+
   private:
     std::vector<HwLight> mLights;
 
