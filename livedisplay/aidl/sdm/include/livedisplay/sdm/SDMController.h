@@ -6,10 +6,12 @@
 #pragma once
 
 #include <android-base/macros.h>
+#include <binder/IBinder.h>
 #include <utils/Errors.h>
 
 #include <algorithm>
 #include <functional>
+#include <mutex>
 
 namespace aidl {
 namespace vendor {
@@ -105,6 +107,7 @@ class SDMController {
   private:
     status_t init();
     status_t deinit();
+    status_t reconnectIfNeeded();
 
     typedef int32_t (*disp_api_init)(uint64_t*, uint32_t);
     typedef int32_t (*disp_api_deinit)(uint64_t, uint32_t);
@@ -125,6 +128,8 @@ class SDMController {
 
     std::unique_ptr<void, std::function<void(void*)>> handle_;
     uint64_t hctx_;
+    std::mutex mutex_;
+    ::android::sp<::android::IBinder> composer_service_;
 
     disp_api_init fn_init_;
     disp_api_deinit fn_deinit_;

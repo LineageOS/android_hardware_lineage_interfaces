@@ -8,6 +8,7 @@
 #include "livedisplay/sdm/SDMController.h"
 
 #include <android-base/logging.h>
+#include <binder/IServiceManager.h>
 #include <dlfcn.h>
 
 #include <memory>
@@ -41,8 +42,19 @@
     }                                        \
     return android::OK;
 
+#define CONTROLLER_CALL(function, ...)                                  \
+    std::lock_guard<std::mutex> lock(mutex_);                           \
+    if (status_t status = reconnectIfNeeded(); status != android::OK) { \
+        return status;                                                  \
+    }                                                                   \
+    CONTROLLER_CHECK(function, __VA_ARGS__)
+
 namespace {
 constexpr const int kDisplayId = 0;
+
+android::sp<android::IBinder> GetComposerService() {
+    return android::defaultServiceManager()->checkService(android::String16("display.qservice"));
+}
 
 void* LoadDispApisLib() {
     auto handle = dlopen("libsdm-disp-vndapis.so", RTLD_NOW);
@@ -88,6 +100,8 @@ SDMController::SDMController()
 
     FOR_EACH_FUNCTION(LOAD_SDM_FUNCTION)
 
+    composer_service_ = GetComposerService();
+
     // Initialize SDM backend
     if (init() != android::OK) {
         // Terminate the program on failure
@@ -107,50 +121,66 @@ status_t SDMController::deinit() {
     CONTROLLER_CHECK(deinit, hctx_, 0);
 }
 
+// The context belongs to the composer process that created it, so a new one is
+// needed once the composer has restarted.
+status_t SDMController::reconnectIfNeeded() {
+    auto service = GetComposerService();
+    if (service == nullptr || service == composer_service_) {
+        return android::OK;
+    }
+
+    LOG(INFO) << "Composer restarted, reinitializing SDM backend";
+    status_t status = init();
+    if (status == android::OK) {
+        composer_service_ = service;
+    }
+    return status;
+}
+
 status_t SDMController::getNumDisplayModes(int32_t* mode_cnt) {
     uint32_t flags = 0;
-    CONTROLLER_CHECK(get_num_display_modes, hctx_, kDisplayId, 0, mode_cnt, &flags);
+    CONTROLLER_CALL(get_num_display_modes, hctx_, kDisplayId, 0, mode_cnt, &flags);
 }
 
 status_t SDMController::getDisplayModes(SdmDispMode* modes, int32_t mode_cnt) {
     uint32_t flags = 0;
-    CONTROLLER_CHECK(get_display_modes, hctx_, kDisplayId, 0, modes, mode_cnt, &flags);
+    CONTROLLER_CALL(get_display_modes, hctx_, kDisplayId, 0, modes, mode_cnt, &flags);
 }
 
 status_t SDMController::getActiveDisplayMode(int32_t* mode_id) {
     uint32_t mask = 0, flags = 0;
-    CONTROLLER_CHECK(get_active_display_mode, hctx_, kDisplayId, mode_id, &mask, &flags);
+    CONTROLLER_CALL(get_active_display_mode, hctx_, kDisplayId, mode_id, &mask, &flags);
 }
 
 status_t SDMController::setActiveDisplayMode(int32_t mode_id) {
-    CONTROLLER_CHECK(set_active_display_mode, hctx_, kDisplayId, mode_id, 0);
+    CONTROLLER_CALL(set_active_display_mode, hctx_, kDisplayId, mode_id, 0);
 }
 
 status_t SDMController::setDefaultDisplayMode(int32_t mode_id) {
-    CONTROLLER_CHECK(set_default_display_mode, hctx_, kDisplayId, mode_id, 0);
+    CONTROLLER_CALL(set_default_display_mode, hctx_, kDisplayId, mode_id, 0);
 }
 
 status_t SDMController::getDefaultDisplayMode(int32_t* mode_id) {
     uint32_t flags = 0;
-    CONTROLLER_CHECK(get_default_display_mode, hctx_, kDisplayId, mode_id, &flags);
+    CONTROLLER_CALL(get_default_display_mode, hctx_, kDisplayId, mode_id, &flags);
 }
 
 status_t SDMController::getGlobalPaRange(HsicRanges* range) {
-    CONTROLLER_CHECK(get_global_pa_range, hctx_, kDisplayId, range);
+    CONTROLLER_CALL(get_global_pa_range, hctx_, kDisplayId, range);
 }
 
 status_t SDMController::getGlobalPaConfig(HsicConfig* cfg) {
     uint32_t enable = 0;
-    CONTROLLER_CHECK(get_global_pa_config, hctx_, kDisplayId, &enable, cfg);
+    CONTROLLER_CALL(get_global_pa_config, hctx_, kDisplayId, &enable, cfg);
 }
 
 status_t SDMController::setGlobalPaConfig(HsicConfig* cfg) {
-    CONTROLLER_CHECK(set_global_pa_config, hctx_, kDisplayId, 1 /* enable */, cfg);
+    CONTROLLER_CALL(set_global_pa_config, hctx_, kDisplayId, 1 /* enable */, cfg);
 }
 
 status_t SDMController::getFeatureVersion(uint32_t feature_id, SdmFeatureVersion* ver) {
     uint32_t flags = 0;
-    CONTROLLER_CHECK(get_feature_version, hctx_, feature_id, ver, &flags);
+    CONTROLLER_CALL(get_feature_version, hctx_, feature_id, ver, &flags);
 }
 
 }  // namespace sdm
