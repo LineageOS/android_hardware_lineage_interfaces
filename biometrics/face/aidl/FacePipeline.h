@@ -1,0 +1,64 @@
+/*
+ * SPDX-FileCopyrightText: 2026 The LineageOS Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace face {
+
+struct Image {
+    int width = 0;
+    int height = 0;
+    std::vector<uint8_t> bgr;
+};
+
+struct DetectedFace {
+    float score;
+    float x, y, width, height;
+    // Right eye, left eye, nose, right and left mouth corner, as seen on the person.
+    std::array<std::array<float, 2>, 5> landmarks;
+};
+
+using Embedding = std::array<float, 128>;
+
+float similarity(const Embedding& a, const Embedding& b);
+bool normalize(Embedding* embedding);
+
+// Converts full range NV21, rotating it clockwise by 0, 90, 180 or 270 degrees.
+Image fromNv21(const uint8_t* nv21, int width, int height, int rotation);
+
+class Model;
+
+// YuNet face detection, SFace recognition, MiniFASNet liveness detection and MediaPipe landmarks.
+class FacePipeline {
+  public:
+    static std::unique_ptr<FacePipeline> create(const std::string& modelDirectory);
+    ~FacePipeline();
+
+    // Finds the largest face. Returns false if a model failed to run.
+    bool detect(const Image& image, std::optional<DetectedFace>* face);
+    std::optional<Embedding> embed(const Image& image, const DetectedFace& face);
+    // The lower real face probability of both models.
+    std::optional<float> liveness(const Image& image, const DetectedFace& face);
+    // Distance of the eyelids relative to the eye width, of the eye that is less open.
+    std::optional<float> eyeOpening(const Image& image, const DetectedFace& face);
+
+  private:
+    FacePipeline() = default;
+
+    std::unique_ptr<Model> mDetector;
+    std::unique_ptr<Model> mRecognizer;
+    std::unique_ptr<Model> mLivenessNear;
+    std::unique_ptr<Model> mLivenessFar;
+    std::unique_ptr<Model> mLandmarks;
+};
+
+}  // namespace face
