@@ -1,0 +1,56 @@
+/*
+ * SPDX-FileCopyrightText: 2026 The LineageOS Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#pragma once
+
+#include <chrono>
+
+#include "AuthEngine.h"
+#include "FacePipeline.h"
+
+namespace aidl::android::hardware::biometrics::face {
+
+class OpenAuthEngine : public AuthEngine {
+  public:
+    explicit OpenAuthEngine(std::string modelDirectory)
+        : mModelDirectory(std::move(modelDirectory)) {}
+
+    bool init(const std::string& directory) override;
+    void deinit() override;
+
+    std::optional<Error> beginEnroll(int rotation) override;
+    Result enroll(const Frame& frame) override;
+    std::optional<Error> beginAuthenticate(int rotation) override;
+    Result authenticate(const Frame& frame) override;
+    bool removeTemplate() override;
+
+  private:
+    using Clock = std::chrono::steady_clock;
+
+    struct Observation {
+        AcquiredInfo info = AcquiredInfo::UNKNOWN;
+        bool failed = false;
+        ::face::Liveness liveness = {};
+        float eyeOpening = 0;
+        std::optional<::face::Embedding> embedding = std::nullopt;
+    };
+
+    Observation observe(const Frame& frame);
+    std::string templatePath() const { return mDirectory + "/open_template"; }
+
+    const std::string mModelDirectory;
+    std::unique_ptr<::face::FacePipeline> mPipeline;
+    std::string mDirectory;
+    int mRotation = 0;
+
+    std::vector<::face::Embedding> mEnrolled;
+    float mEnrolledEyeOpening = 0;
+    float mMinEyeOpening = 0;
+    float mMinFaceWidth = 0;
+    std::optional<::face::Embedding> mTemplate;
+    Clock::time_point mLastEnrolled;
+};
+
+}  // namespace aidl::android::hardware::biometrics::face
