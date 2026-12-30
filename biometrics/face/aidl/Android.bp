@@ -1,0 +1,43 @@
+//
+// SPDX-FileCopyrightText: 2026 The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+cc_defaults {
+    name: "android.hardware.biometrics.face-lineage_defaults",
+    vendor: true,
+    compile_multilib: "64",
+    header_libs: [
+        "libcutils_headers",
+        "libnativebase_headers",
+        "libsystem_headers",
+    ],
+    shared_libs: [
+        "android.hardware.biometrics.common-V4-ndk",
+        "android.hardware.biometrics.face-V4-ndk",
+        "android.hardware.common-V2-ndk",
+        "android.hardware.keymaster-V4-ndk",
+        "libbase",
+        "libbinder_ndk",
+        "libcamera2ndk_vendor",
+        "liblog",
+        "libmediandk",
+        "libnativewindow",
+    ],
+    static_libs: [
+        "android.hardware.biometrics.common.thread",
+        "android.hardware.biometrics.common.util",
+    ],
+}
+
+// Everything but the engine that recognizes the face.
+cc_library_static {
+    name: "android.hardware.biometrics.face-lineage",
+    defaults: ["android.hardware.biometrics.face-lineage_defaults"],
+    srcs: [
+        "CameraSource.cpp",
+        "Enrollment.cpp",
+        "Face.cpp",
+        "Session.cpp",
+    ],
+}
