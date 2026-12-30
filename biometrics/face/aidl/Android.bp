@@ -41,3 +41,29 @@ cc_library_static {
         "Session.cpp",
     ],
 }
+
+cc_binary {
+    name: "android.hardware.biometrics.face-service.lineage",
+    defaults: ["android.hardware.biometrics.face-lineage_defaults"],
+    init_rc: ["android.hardware.biometrics.face-service.lineage.rc"],
+    vintf_fragments: ["android.hardware.biometrics.face-service.lineage.xml"],
+    relative_install_path: "hw",
+    srcs: [
+        "FacePipeline.cpp",
+        "OpenAuthEngine.cpp",
+        "service.cpp",
+    ],
+    header_libs: [
+        "flatbuffer_headers",
+        "tensorflow_headers",
+    ],
+    shared_libs: ["libtflite"],
+    static_libs: ["android.hardware.biometrics.face-lineage"],
+    required: [
+        "faceunlock_face_landmarks.tflite",
+        "faceunlock_minifasnet_v1se.tflite",
+        "faceunlock_minifasnet_v2.tflite",
+        "faceunlock_sface.tflite",
+        "faceunlock_yunet.tflite",
+    ],
+}
