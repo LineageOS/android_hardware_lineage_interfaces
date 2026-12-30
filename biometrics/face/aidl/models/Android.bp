@@ -1,0 +1,71 @@
+//
+// SPDX-FileCopyrightText: 2026 The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+license {
+    name: "faceunlock_mediapipe_license",
+    visibility: [":__subpackages__"],
+    license_kinds: ["SPDX-license-identifier-Apache-2.0"],
+    license_text: ["licenses/MediaPipe.txt"],
+}
+
+license {
+    name: "faceunlock_minifasnet_license",
+    visibility: [":__subpackages__"],
+    license_kinds: ["SPDX-license-identifier-Apache-2.0"],
+    license_text: ["licenses/MiniFASNet.txt"],
+}
+
+license {
+    name: "faceunlock_sface_license",
+    visibility: [":__subpackages__"],
+    license_kinds: ["SPDX-license-identifier-Apache-2.0"],
+    license_text: ["licenses/SFace.txt"],
+}
+
+prebuilt_defaults {
+    name: "faceunlock_model_defaults",
+    vendor: true,
+    relative_install_path: "faceunlock",
+}
+
+prebuilt_etc {
+    name: "faceunlock_blazeface.tflite",
+    defaults: ["faceunlock_model_defaults"],
+    licenses: ["faceunlock_mediapipe_license"],
+    src: "blazeface.tflite",
+    filename: "blazeface.tflite",
+}
+
+prebuilt_etc {
+    name: "faceunlock_face_landmarks.tflite",
+    defaults: ["faceunlock_model_defaults"],
+    licenses: ["faceunlock_mediapipe_license"],
+    src: "face_landmarks.tflite",
+    filename: "face_landmarks.tflite",
+}
+
+prebuilt_etc {
+    name: "faceunlock_minifasnet_v1se.tflite",
+    defaults: ["faceunlock_model_defaults"],
+    licenses: ["faceunlock_minifasnet_license"],
+    src: "minifasnet_v1se.tflite",
+    filename: "minifasnet_v1se.tflite",
+}
+
+prebuilt_etc {
+    name: "faceunlock_minifasnet_v2.tflite",
+    defaults: ["faceunlock_model_defaults"],
+    licenses: ["faceunlock_minifasnet_license"],
+    src: "minifasnet_v2.tflite",
+    filename: "minifasnet_v2.tflite",
+}
+
+prebuilt_etc {
+    name: "faceunlock_sface.tflite",
+    defaults: ["faceunlock_model_defaults"],
+    licenses: ["faceunlock_sface_license"],
+    src: "sface.tflite",
+    filename: "sface.tflite",
+}
