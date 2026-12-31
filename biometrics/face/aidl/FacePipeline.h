@@ -7,14 +7,17 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace face {
+#include "FaceDsp.h"
+#include "Model.h"
 
-class Model;
+namespace face {
 
 struct Image {
     int width = 0;
@@ -60,7 +63,13 @@ class FacePipeline {
     static std::unique_ptr<FacePipeline> create(const std::string& modelDirectory);
     ~FacePipeline();
 
-    // Unpacks the recognition weights, which would slow down the first embed() otherwise.
+    // Starts to open the DSP in the background, if it can be used.
+    void start();
+    // Closes the DSP, which would keep using power otherwise.
+    void stop();
+
+    // Waits for the DSP, or unpacks the recognition weights on the CPU. The first frame
+    // would take longer otherwise.
     bool prepare();
 
     // Finds the largest face. Returns false if a model failed to run.
@@ -70,9 +79,17 @@ class FacePipeline {
     std::optional<Attention> attention(const Image& image, const DetectedFace& face);
 
   private:
-    FacePipeline() = default;
+    explicit FacePipeline(std::string modelDirectory) : mDirectory(std::move(modelDirectory)) {}
 
-    bool loadModels(const std::string& directory);
+    bool loadCpuModels();
+    bool loadModels(const std::function<std::unique_ptr<Model>(const std::string&)>& load);
+    void resetModels();
+    bool run(Model& model);
+
+    const std::string mDirectory;
+    std::future<std::unique_ptr<FaceDsp>> mOpening;
+    std::unique_ptr<FaceDsp> mDsp;
+    bool mDspFailed = false;
 
     std::unique_ptr<Model> mDetector;
     std::unique_ptr<Model> mRecognizer;
