@@ -64,6 +64,15 @@ EnrollmentFrame enrollFrame(AcquiredInfo info, EnrollmentStage stage) {
     return frame;
 }
 
+class EngineUse {
+  public:
+    explicit EngineUse(AuthEngine& engine) : mEngine(engine) { mEngine.start(); }
+    ~EngineUse() { mEngine.stop(); }
+
+  private:
+    AuthEngine& mEngine;
+};
+
 }  // namespace
 
 Session::Session(std::shared_ptr<Hardware> hw, int32_t userId, std::shared_ptr<ISessionCallback> cb)
@@ -171,7 +180,9 @@ void Session::doEnroll(const keymaster::HardwareAuthToken& hat, bool diversePose
 
     AuthEngine& auth = *mHw->auth;
     CameraSource& camera = mHw->camera;
-    if (!auth.init(mTemplateDirectory) || !camera.start(preview)) {
+    const bool engineReady = auth.init(mTemplateDirectory);
+    const EngineUse use(auth);
+    if (!engineReady || !camera.start(preview)) {
         mCb->onError(Error::UNABLE_TO_PROCESS, 0);
         return;
     }
@@ -270,6 +281,7 @@ void Session::doAuthenticate(const std::future<void>& cancel) {
     AuthEngine& auth = *mHw->auth;
     CameraSource& camera = mHw->camera;
     const bool engineReady = auth.init(mTemplateDirectory);
+    const EngineUse use(auth);
     const auto engineTime = elapsed();
     if (!engineReady || !camera.start(nullptr)) {
         mCb->onError(Error::UNABLE_TO_PROCESS, 0);
