@@ -169,24 +169,60 @@ Image fromNv21(const uint8_t* nv21, int width, int height, int rotation) {
 }
 
 std::unique_ptr<FacePipeline> FacePipeline::create(const std::string& directory) {
-    auto pipeline = std::unique_ptr<FacePipeline>(new FacePipeline());
-    if (!pipeline->loadModels(directory)) return nullptr;
+    auto pipeline = std::unique_ptr<FacePipeline>(new FacePipeline(directory));
+    if (!FaceDsp::isAvailable() && !pipeline->loadCpuModels()) return nullptr;
     return pipeline;
 }
 
-FacePipeline::~FacePipeline() = default;
+FacePipeline::~FacePipeline() {
+    stop();
+}
+
+void FacePipeline::start() {
+    if (!FaceDsp::isAvailable() || mDspFailed || mDsp || mOpening.valid()) return;
+    mOpening = std::async(std::launch::async, FaceDsp::open);
+}
+
+void FacePipeline::stop() {
+    if (mOpening.valid()) mDsp = mOpening.get();
+    if (!mDsp) return;
+    resetModels();
+    mDsp.reset();
+}
 
 bool FacePipeline::prepare() {
+    if (mOpening.valid()) {
+        mDsp = mOpening.get();
+        if (!mDsp || !loadModels([&](const std::string& name) { return mDsp->model(name); })) {
+            LOG(WARNING) << "Failed to use the DSP, using the CPU from now on";
+            mDsp.reset();
+            mDspFailed = true;
+        }
+    }
+    if (mDsp) return true;
+
+    if (!mDetector && !loadCpuModels()) return false;
     if (mPrepared) return true;
     std::fill_n(mRecognizer->input(kRecognizerValues), kRecognizerValues, 0.0f);
     mPrepared = mRecognizer->run();
     return mPrepared;
 }
 
-bool FacePipeline::loadModels(const std::string& directory) {
-    auto load = [&](const std::string& name) {
-        return CpuModel::load(directory + "/" + name + ".tflite");
-    };
+bool FacePipeline::run(Model& model) {
+    if (model.run()) return true;
+    // The next attempt uses the CPU.
+    if (mDsp) mDspFailed = true;
+    return false;
+}
+
+bool FacePipeline::loadCpuModels() {
+    return loadModels([&](const std::string& name) {
+        return CpuModel::load(mDirectory + "/" + name + ".tflite");
+    });
+}
+
+bool FacePipeline::loadModels(
+        const std::function<std::unique_ptr<Model>(const std::string&)>& load) {
     mDetector = load("yunet");
     mRecognizer = load("sface");
     mLivenessNear = load("minifasnet_v2");
@@ -199,11 +235,21 @@ bool FacePipeline::loadModels(const std::string& directory) {
         return true;
     }
     LOG(ERROR) << "Missing or unexpected models";
+    resetModels();
     return false;
+}
+
+void FacePipeline::resetModels() {
+    mDetector.reset();
+    mRecognizer.reset();
+    mLivenessNear.reset();
+    mLivenessFar.reset();
+    mLandmarks.reset();
 }
 
 bool FacePipeline::detect(const Image& image, std::optional<DetectedFace>* result) {
     result->reset();
+    if (!prepare()) return false;
 
     // Stretches other aspect ratios, the frames of the HAL are upright 3:4 images.
     const float scaleX = static_cast<float>(image.width) / kDetectorWidth;
@@ -216,7 +262,7 @@ bool FacePipeline::detect(const Image& image, std::optional<DetectedFace>* resul
             sample(image, sx, sy, input);
         }
     }
-    if (!mDetector->run()) return false;
+    if (!run(*mDetector)) return false;
 
     std::vector<DetectedFace> faces;
     for (size_t level = 0; level < 3; level++) {
@@ -307,7 +353,7 @@ std::optional<Embedding> FacePipeline::embed(const Image& image, const DetectedF
             input[2] = bgr[0];
         }
     }
-    if (!mRecognizer->run()) return std::nullopt;
+    if (!run(*mRecognizer)) return std::nullopt;
 
     Embedding embedding;
     const float* output = mRecognizer->output(0, embedding.size());
@@ -343,7 +389,7 @@ std::optional<Liveness> FacePipeline::liveness(const Image& image, const Detecte
                 sample(image, x0 + sx, y0 + sy, input);
             }
         }
-        if (!model.run()) return std::nullopt;
+        if (!run(model)) return std::nullopt;
 
         // The second of the three classes is a real face.
         const float* output = model.output(0, 3);
@@ -380,7 +426,7 @@ std::optional<Attention> FacePipeline::attention(const Image& image, const Detec
             for (int i = 0; i < 3; i++) input[i] = bgr[2 - i] / 255;
         }
     }
-    if (!mLandmarks->run()) return std::nullopt;
+    if (!run(*mLandmarks)) return std::nullopt;
 
     const float* points = mLandmarks->output(0, kLandmarks * 3);
     if (!points) return std::nullopt;
