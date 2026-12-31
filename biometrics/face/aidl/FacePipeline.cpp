@@ -32,6 +32,10 @@ constexpr int kRecognizerSize = 112;
 constexpr int kLivenessSize = 80;
 constexpr int kLandmarksSize = 256;
 constexpr int kLandmarks = 478;
+constexpr size_t kDetectorInput = kDetectorSize * kDetectorSize * 3;
+constexpr size_t kRecognizerInput = kRecognizerSize * kRecognizerSize * 3;
+constexpr size_t kLivenessInput = kLivenessSize * kLivenessSize * 3;
+constexpr size_t kLandmarksInput = kLandmarksSize * kLandmarksSize * 3;
 
 uint8_t clamp8(int v) {
     return static_cast<uint8_t>(std::clamp(v, 0, 255));
@@ -61,12 +65,10 @@ float overlap(const Box& a, const Box& b) {
     return w * h / (a.width * a.height + b.width * b.height - w * h);
 }
 
-}  // namespace
-
-class Model {
+class CpuModel : public Model {
   public:
-    static std::unique_ptr<Model> load(const std::string& path, int inputWidth, int inputHeight) {
-        auto model = std::unique_ptr<Model>(new Model());
+    static std::unique_ptr<Model> load(const std::string& path) {
+        auto model = std::unique_ptr<CpuModel>(new CpuModel());
         model->mModel = tflite::FlatBufferModel::VerifyAndBuildFromFile(path.c_str());
         if (!model->mModel) {
             LOG(ERROR) << "Failed to load " << path;
@@ -79,44 +81,41 @@ class Model {
             LOG(ERROR) << "Failed to prepare " << path;
             return nullptr;
         }
-
-        const int shape[] = {1, inputHeight, inputWidth, 3};
-        const auto& interpreter = *model->mInterpreter;
-        const TfLiteTensor* input =
-                interpreter.inputs().size() == 1 ? interpreter.input_tensor(0) : nullptr;
-        if (!input || input->type != kTfLiteFloat32 ||
-            !std::equal(std::begin(shape), std::end(shape), input->dims->data,
-                        input->dims->data + input->dims->size)) {
-            LOG(ERROR) << "Unexpected input of " << path;
-            return nullptr;
-        }
         return model;
     }
 
-    float* input() { return mInterpreter->typed_input_tensor<float>(0); }
+    float* input(size_t count) override {
+        return mInterpreter->inputs().size() == 1 ? values(mInterpreter->input_tensor(0), count)
+                                                  : nullptr;
+    }
 
-    bool run() {
+    bool run() override {
         if (mInterpreter->Invoke() == kTfLiteOk) return true;
         LOG(ERROR) << "Failed to run a model";
         return false;
     }
 
-    // Returns null unless the output has the given number of values.
-    const float* output(size_t index, size_t count) const {
-        if (index >= mInterpreter->outputs().size()) return nullptr;
-        const TfLiteTensor* tensor = mInterpreter->output_tensor(index);
+    const float* output(size_t index, size_t count) const override {
+        return index < mInterpreter->outputs().size()
+                       ? values(mInterpreter->output_tensor(index), count)
+                       : nullptr;
+    }
+
+  private:
+    CpuModel() = default;
+
+    static float* values(const TfLiteTensor* tensor, size_t count) {
         return tensor->type == kTfLiteFloat32 && tensor->bytes == count * sizeof(float)
                        ? tensor->data.f
                        : nullptr;
     }
 
-  private:
-    Model() = default;
-
     // The interpreter uses the model and has to go first.
     std::unique_ptr<tflite::FlatBufferModel> mModel;
     std::unique_ptr<tflite::Interpreter> mInterpreter;
 };
+
+}  // namespace
 
 float similarity(const Embedding& a, const Embedding& b) {
     float sum = 0;
@@ -171,39 +170,92 @@ Image fromNv21(const uint8_t* nv21, int width, int height, int rotation) {
 }
 
 std::unique_ptr<FacePipeline> FacePipeline::create(const std::string& directory) {
-    auto pipeline = std::unique_ptr<FacePipeline>(new FacePipeline());
-    if (!pipeline->loadModels(directory)) return nullptr;
+    auto pipeline = std::unique_ptr<FacePipeline>(new FacePipeline(directory));
+    if (!FaceDsp::isAvailable() && !pipeline->loadCpuModels()) return nullptr;
     return pipeline;
 }
 
-FacePipeline::~FacePipeline() = default;
+FacePipeline::~FacePipeline() {
+    stop();
+}
+
+void FacePipeline::start() {
+    if (!FaceDsp::isAvailable() || mDspFailed || mDsp || mOpening.valid()) return;
+    mOpening = std::async(std::launch::async, FaceDsp::open);
+}
+
+void FacePipeline::stop() {
+    if (mOpening.valid()) mDsp = mOpening.get();
+    if (!mDsp) return;
+    resetModels();
+    mDsp.reset();
+}
 
 bool FacePipeline::prepare() {
+    if (mOpening.valid()) {
+        mDsp = mOpening.get();
+        if (!mDsp || !loadModels([&](const std::string& name) { return mDsp->model(name); })) {
+            LOG(WARNING) << "Failed to use the DSP, using the CPU from now on";
+            mDsp.reset();
+            mDspFailed = true;
+        }
+    }
+    if (mDsp) return true;
+
+    if (!mDetector && !loadCpuModels()) return false;
     if (mPrepared) return true;
-    std::fill_n(mRecognizer->input(), kRecognizerSize * kRecognizerSize * 3, 0.0f);
+    std::fill_n(mRecognizer->input(kRecognizerInput), kRecognizerInput, 0.0f);
     mPrepared = mRecognizer->run();
     return mPrepared;
 }
 
-bool FacePipeline::loadModels(const std::string& directory) {
-    auto load = [&](const std::string& name, int width, int height) {
-        return Model::load(directory + "/" + name + ".tflite", width, height);
-    };
-    mDetector = load("blazeface", kDetectorSize, kDetectorSize);
-    mRecognizer = load("sface", kRecognizerSize, kRecognizerSize);
-    mLivenessNear = load("minifasnet_v2", kLivenessSize, kLivenessSize);
-    mLivenessFar = load("minifasnet_v1se", kLivenessSize, kLivenessSize);
-    mLandmarks = load("face_landmarks", kLandmarksSize, kLandmarksSize);
-    return mDetector && mRecognizer && mLivenessNear && mLivenessFar && mLandmarks;
+bool FacePipeline::run(Model& model) {
+    if (model.run()) return true;
+    // The next attempt uses the CPU.
+    if (mDsp) mDspFailed = true;
+    return false;
+}
+
+bool FacePipeline::loadCpuModels() {
+    return loadModels([&](const std::string& name) {
+        return CpuModel::load(mDirectory + "/" + name + ".tflite");
+    });
+}
+
+bool FacePipeline::loadModels(
+        const std::function<std::unique_ptr<Model>(const std::string&)>& load) {
+    mDetector = load("blazeface");
+    mRecognizer = load("sface");
+    mLivenessNear = load("minifasnet_v2");
+    mLivenessFar = load("minifasnet_v1se");
+    mLandmarks = load("face_landmarks");
+    if (mDetector && mRecognizer && mLivenessNear && mLivenessFar && mLandmarks &&
+        mDetector->input(kDetectorInput) && mRecognizer->input(kRecognizerInput) &&
+        mLivenessNear->input(kLivenessInput) && mLivenessFar->input(kLivenessInput) &&
+        mLandmarks->input(kLandmarksInput)) {
+        return true;
+    }
+    LOG(ERROR) << "Missing or unexpected models";
+    resetModels();
+    return false;
+}
+
+void FacePipeline::resetModels() {
+    mDetector.reset();
+    mRecognizer.reset();
+    mLivenessNear.reset();
+    mLivenessFar.reset();
+    mLandmarks.reset();
 }
 
 bool FacePipeline::detect(const Image& image, std::vector<DetectedFace>* result) {
     result->clear();
+    if (!prepare()) return false;
 
     // Averages all pixels, in a square with black borders around the image.
     const int size = std::max(image.width, image.height);
     const int borderX = (size - image.width) / 2, borderY = (size - image.height) / 2;
-    float* input = mDetector->input();
+    float* input = mDetector->input(kDetectorInput);
     for (int y = 0; y < kDetectorSize; y++) {
         const int top = y * size / kDetectorSize, bottom = (y + 1) * size / kDetectorSize;
         for (int x = 0; x < kDetectorSize; x++, input += 3) {
@@ -221,7 +273,7 @@ bool FacePipeline::detect(const Image& image, std::vector<DetectedFace>* result)
             for (int i = 0; i < 3; i++) input[i] = sum[2 - i] * scale - 1;
         }
     }
-    if (!mDetector->run()) return false;
+    if (!run(*mDetector)) return false;
 
     const float* values = mDetector->output(0, kDetectorAnchors * kDetectorValues);
     const float* scores = mDetector->output(1, kDetectorAnchors);
@@ -297,7 +349,7 @@ std::optional<Embedding> FacePipeline::embed(const Image& image,
     if (!(det > 0) || !(norm > 0)) return std::nullopt;
     const float ia = a * norm / det, ib = b * norm / det;
 
-    float* input = mRecognizer->input();
+    float* input = mRecognizer->input(kRecognizerInput);
     for (int y = 0; y < kRecognizerSize; y++) {
         for (int x = 0; x < kRecognizerSize; x++, input += 3) {
             const float dx = x - targetX, dy = y - targetY;
@@ -308,7 +360,7 @@ std::optional<Embedding> FacePipeline::embed(const Image& image,
             input[2] = bgr[0];
         }
     }
-    if (!mRecognizer->run()) return std::nullopt;
+    if (!run(*mRecognizer)) return std::nullopt;
 
     Embedding embedding;
     const float* output = mRecognizer->output(0, embedding.size());
@@ -342,7 +394,7 @@ std::optional<float> FacePipeline::liveness(Model& model, float scale, const Ima
     const int cropW = static_cast<int>(left + w) - x0 + 1;
     const int cropH = static_cast<int>(top + h) - y0 + 1;
 
-    float* input = model.input();
+    float* input = model.input(kLivenessInput);
     for (int y = 0; y < kLivenessSize; y++) {
         const float sy = std::clamp((y + 0.5f) * cropH / kLivenessSize - 0.5f, 0.0f, cropH - 1.0f);
         for (int x = 0; x < kLivenessSize; x++, input += 3) {
@@ -351,7 +403,7 @@ std::optional<float> FacePipeline::liveness(Model& model, float scale, const Ima
             sample(image, x0 + sx, y0 + sy, input);
         }
     }
-    if (!model.run()) return std::nullopt;
+    if (!run(model)) return std::nullopt;
 
     // The second of the three classes is a real face.
     const float* output = model.output(0, 3);
@@ -373,7 +425,7 @@ std::optional<Landmarks> FacePipeline::landmarks(const Image& image, const Detec
     const float centerX = face.box.x + face.box.width / 2;
     const float centerY = face.box.y + face.box.height / 2;
 
-    float* input = mLandmarks->input();
+    float* input = mLandmarks->input(kLandmarksInput);
     for (int y = 0; y < kLandmarksSize; y++) {
         for (int x = 0; x < kLandmarksSize; x++, input += 3) {
             const float dx = x - kLandmarksSize / 2, dy = y - kLandmarksSize / 2;
@@ -382,7 +434,7 @@ std::optional<Landmarks> FacePipeline::landmarks(const Image& image, const Detec
             for (int i = 0; i < 3; i++) input[i] = bgr[2 - i] / 255;
         }
     }
-    if (!mLandmarks->run()) return std::nullopt;
+    if (!run(*mLandmarks)) return std::nullopt;
 
     const float* points = mLandmarks->output(0, kLandmarks * 3);
     const float* score = mLandmarks->output(1, 1);
