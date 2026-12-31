@@ -31,6 +31,12 @@ license {
     license_text: ["licenses/YuNet.txt"],
 }
 
+// For converted versions of the models, to notice when they are outdated
+filegroup {
+    name: "faceunlock_models",
+    srcs: ["*.tflite"],
+}
+
 prebuilt_defaults {
     name: "faceunlock_model_defaults",
     vendor: true,
