@@ -38,6 +38,10 @@ class AuthEngine {
     virtual bool init(const std::string& directory) = 0;
     virtual void deinit() = 0;
 
+    // Around each enrollment or authentication, while the camera starts and after it is over.
+    virtual void start() = 0;
+    virtual void stop() = 0;
+
     // The rotation is clockwise, in degrees, and turns the frames upright.
     virtual std::optional<Error> beginEnroll(int rotation, bool diversePoses) = 0;
     virtual Result enroll(const Frame& frame) = 0;

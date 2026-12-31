@@ -49,6 +49,7 @@ cc_binary {
     vintf_fragments: ["android.hardware.biometrics.face-service.lineage.xml"],
     relative_install_path: "hw",
     srcs: [
+        "FaceDsp.cpp",
         "FacePipeline.cpp",
         "OpenAuthEngine.cpp",
         "service.cpp",

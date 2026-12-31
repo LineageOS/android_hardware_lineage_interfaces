@@ -19,6 +19,8 @@ class OpenAuthEngine : public AuthEngine {
 
     bool init(const std::string& directory) override;
     void deinit() override;
+    void start() override;
+    void stop() override;
 
     std::optional<Error> beginEnroll(int rotation, bool diversePoses) override;
     Result enroll(const Frame& frame) override;

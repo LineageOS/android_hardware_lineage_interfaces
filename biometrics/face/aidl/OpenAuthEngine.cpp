@@ -92,6 +92,14 @@ void OpenAuthEngine::deinit() {
     mEnrolled.clear();
 }
 
+void OpenAuthEngine::start() {
+    if (mPipeline) mPipeline->start();
+}
+
+void OpenAuthEngine::stop() {
+    if (mPipeline) mPipeline->stop();
+}
+
 OpenAuthEngine::Observation OpenAuthEngine::observe(const Frame& frame) {
     const auto image = ::face::fromNv21(frame.nv21, frame.width, frame.height, mRotation);
     std::vector<::face::DetectedFace> faces;
